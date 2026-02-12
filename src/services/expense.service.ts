@@ -39,6 +39,26 @@ export const addExpenseService = async (
     return expense;
 };
 
+export const getGroupExpensesService = async (
+    groupId: string,
+    userId: string
+) => {
+    const group = await Group.findById(groupId);
+
+    if (!group) throw new Error("Group not found");
+
+    // Ensure user is part of group
+    if (!group.members.includes(new Types.ObjectId(userId))) {
+        throw new Error("User not part of the group");
+    }
+
+    const expenses = await Expense.find({ groupId })
+        .populate("paidBy", "name")
+        .sort({ createdAt: -1 });
+
+    return expenses;
+};
+
 
 export const getGroupBalancesService = async (groupId: string) => {
     const expenses = await Expense.find({ groupId });
@@ -59,11 +79,24 @@ export const getGroupBalancesService = async (groupId: string) => {
         });
     });
 
-    return balanceMap;
+    const users = await User.find({
+        _id: { $in: Object.keys(balanceMap) }
+    });
+
+    return users.map((user) => ({
+        _id: user._id,
+        name: user.name,
+        amount: balanceMap[user._id.toString()]
+    }));
 };
 
 export const settleBalancesService = async (groupId: string) => {
-    const balanceMap = await getGroupBalancesService(groupId);
+    const userBalances = await getGroupBalancesService(groupId);
+
+    const balanceMap: Record<string, number> = {};
+    userBalances.forEach((ub) => {
+        balanceMap[ub._id.toString()] = ub.amount;
+    });
 
     const creditors: { userId: string; amount: number }[] = [];
     const debtors: { userId: string; amount: number }[] = [];

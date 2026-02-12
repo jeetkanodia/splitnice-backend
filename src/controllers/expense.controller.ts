@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { addExpenseService, getGroupBalancesService, settleBalancesService } from "../services/expense.service";
+import { addExpenseService, getGroupBalancesService, getGroupExpensesService, settleBalancesService } from "../services/expense.service";
 
 interface AuthRequest extends Request {
   user?: any;
@@ -26,6 +26,23 @@ export const addExpense = async (
   }
 };
 
+export const getGroupExpenses = async (
+  req: AuthRequest,
+  res: Response
+) => {
+  try {
+    const { groupId } = req.params as { groupId: string };
+
+    const expenses = await getGroupExpensesService(
+      groupId,
+      req.user.userId
+    );
+
+    res.status(200).json(expenses);
+  } catch (error: any) {
+    res.status(400).json({ message: error.message });
+  }
+};
 
 
 export const getBalances = async (
